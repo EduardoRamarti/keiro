@@ -1,0 +1,15 @@
+1. API de Gestión de Envíos y Logística (Nivel: Intermedio)
+
+Propósito: Inspirada en plataformas reales como SendCloud y TravelPerk, esta API maneja flujos de trabajo dinámicos, automatiza la creación de etiquetas, el seguimiento de paquetes y la gestión de devoluciones corporativas.  
+
+Endpoints Básicos:
+
+POST /shipments: Crea un nuevo envío y genera una etiqueta.
+
+GET /shipments/{id}/tracking: Obtiene el estado actual del paquete.
+
+PUT /shipments/{id}/status: Actualiza el estado logístico (ej. "En tránsito").
+
+DELETE /shipments/{id}: Cancela un envío programado.
+
+Base de datos recomendada: PostgreSQL utilizando SQLAlchemy y el controlador asíncrono asyncpg. Esto garantiza la integridad relacional de los datos de envíos y evita que el bucle de eventos se bloquee durante consultas complejas.
