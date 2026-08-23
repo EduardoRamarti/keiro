@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, Path
 from pydantic import BaseModel
 from uuid import UUID
 from datetime import datetime
+from typing import Optional
 
 app = FastAPI()
 
@@ -96,21 +97,21 @@ SHIPMENTS = [
 ]
 
 class ShipmentBase(BaseModel):
-        tracking_number: str
-        status: str
-        seller_id: UUID
-        assigned_driver_id: str
-        vehicle_id: str
-        origin: dict
-        destination: dict
-        package_details: dict
-        created_at:  datetime
-        updated_at: datetime
+    tracking_number: str
+    status: str
+    seller_id: str
+    assigned_driver_id: str
+    vehicle_id: str
+    origin: dict
+    destination: dict
+    package_details: dict
+    created_at:  datetime
+    updated_at: datetime
 
 #Response Models
 
 class ShipmentResponse(ShipmentBase):
-        shipment_id: UUID
+    shipment_id: UUID
 
 @app.get("/")
 def health_status():
@@ -118,12 +119,16 @@ def health_status():
 
 @app.get("/shipments/{tracking_number}/tracking", response_model=ShipmentResponse, response_description="Shipment's information found")
 def ship_info(tracking_number: str = Path(
-        ...,
-        title="Shipment's tracking number",
-        description="Full shipment's tracking number",
-        example="TRK-1234567890"
+    ...,
+    title="Shipment's tracking number",
+    description="Full shipment's tracking number",
+    example="TRK-1234567890"
 )):
     for ship in SHIPMENTS:
         if ship["tracking_number"] == tracking_number:
             return ship
-    return HTTPException(status_code=404, detail="Shipment not found")
+    raise HTTPException(status_code=404, detail="Shipment not found")
+
+@app.post("/shipments")
+def post_shipment():
+    pass
