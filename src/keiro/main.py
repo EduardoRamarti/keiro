@@ -1,10 +1,19 @@
 from fastapi import FastAPI, HTTPException, Path
-from pydantic import BaseModel
-from uuid import UUID
+from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
+import random
+import string
+import uuid 
 
 app = FastAPI()
+
+def tracking_id_generator(lenght=10):
+    characters = string.ascii_letters + string.digits
+    return ''.join([random.choice(characters) for _ in range(lenght)])
+
+ALLOWED_STATUSES = ["PENDING", "IN_TRANSIT", "DELIVERED", "CANCELED"]
 
 SHIPMENTS = [
     {
@@ -96,22 +105,101 @@ SHIPMENTS = [
     }
 ]
 
+#Nested models
+class ShipmentPackageDimentionsBase(BaseModel):
+    length: int
+    width: int
+    height: int
+
+class ShipmentOriginBase(BaseModel):
+    contact_name: str
+    street: str
+    city: str
+    zip_code: str
+    country: str
+
+class ShipmentDestinationBase(BaseModel):
+    contact_name: str
+    street: str
+    city: str
+    zip_code: str
+    country: str
+
+class ShipmentPackageDetailsBase(BaseModel):
+    weight_kg: float
+    dimensions_cm: ShipmentPackageDimentionsBase
+    description: str
+
+# Base models 
 class ShipmentBase(BaseModel):
     tracking_number: str
     status: str
     seller_id: str
     assigned_driver_id: str
     vehicle_id: str
-    origin: dict
-    destination: dict
-    package_details: dict
+    origin: ShipmentOriginBase
+    destination: ShipmentDestinationBase
+    package_details: ShipmentPackageDetailsBase
     created_at:  datetime
     updated_at: datetime
+
+class ShipmentCreate(BaseModel):
+    seller_id: str = Field(
+        ...,
+        description="Seller ID",
+        examples=["sel_001"]
+    )
+    assigned_driver_id: Optional[str] = Field(
+        description="Driver ID",
+        examples=["drv_884"]
+    )
+    vehicle_id: Optional[str] = Field(
+        description="Vehicle ID",
+        examples=["veh_302"]
+    )
+    origin: ShipmentOriginBase = Field(
+        ...,
+        description="Destination info",
+        examples=[{
+            "contact_name": "Almacén Central Tech",
+            "street": "Av. Paseo de la Reforma 222",
+            "city": "Ciudad de México",
+            "zip_code": "06600",
+            "country": "MX"
+        }]
+    )
+    destination: ShipmentDestinationBase = Field(
+        ...,
+        description="Destination info",
+        examples=[{
+            "contact_name": "María González",
+            "street": "Calle 60 #123",
+            "city": "Mérida",
+            "zip_code": "97000",
+            "country": "MX"
+        }]
+    )
+    package_details: Optional[ShipmentPackageDetailsBase] = Field(
+        description="Details about shipment",
+        examples=[{
+            "weight_kg": 2.5,
+            "dimensions_cm": {"length": 30, "width": 20, "height": 15},
+            "description": "Componentes electrónicos"
+        }]
+    )
 
 #Response Models
 
 class ShipmentResponse(ShipmentBase):
     shipment_id: UUID
+
+class ShipmentCreatedResponse(ShipmentCreate):
+    shipment_id: UUID
+    tracking_number: str
+    status: str
+    created_at:  datetime 
+    updated_at: datetime
+
 
 @app.get("/")
 def health_status():
@@ -129,6 +217,24 @@ def ship_info(tracking_number: str = Path(
             return ship
     raise HTTPException(status_code=404, detail="Shipment not found")
 
-@app.post("/shipments")
-def post_shipment():
-    pass
+@app.post("/shipments", response_model=ShipmentResponse, response_description="Shipment created")
+def post_shipment(shipment: ShipmentCreate):
+    new_id = uuid.uuid4()
+    tracking_number = "TRK-" + tracking_id_generator
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    updated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    new_shipment = {
+        "shipment_id":new_id,
+        "tracking_number": tracking_number,
+        "status": ALLOWED_STATUSES[0],
+        "seller_id": shipment.seller_id,
+        "assigned_driver_id": shipment.assigned_driver_id,
+        "vehicle_id": shipment.vehicle_id,
+        "origin": shipment.origin,
+        "destination": shipment.destination,
+        "package_details": shipment.package_details,
+        "created_at":  created_at,
+        "updated_at": updated_at,
+        }
+    SHIPMENTS.append(new_shipment)
+    return new_shipment
